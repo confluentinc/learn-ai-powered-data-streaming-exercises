@@ -2,8 +2,9 @@
 Weather Analytics Workshop - Consumer Application
 """
 
-import json
 from weather_analytics.kafka_consumer import KafkaConsumer
+from weather_analytics.kafka_producer import KafkaProducer
+from weather_analytics.weather_enrichment_service import WeatherEnrichmentService
 
 
 def main():
@@ -20,9 +21,19 @@ def main():
         group_id="weather-analytics-consumer"
     )
 
+    enrichment_service = WeatherEnrichmentService()
+
+    producer = KafkaProducer(
+        config_file="config/kafka-librdkafka.properties",
+        topic="enriched_weather_observations"
+    )
+
     try:
-        for message in consumer.consume_stream():
-            print(json.dumps(message))
+        enriched_stream = enrichment_service.enrich(consumer.consume_stream())
+        producer.produce_stream(
+            enriched_stream,
+            key_extractor=lambda msg: msg["station_id"]
+        )
     except KeyboardInterrupt:
         print("Consumer stopped.")
     finally:
